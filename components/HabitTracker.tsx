@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { Habit, GoalType } from '../types';
-import { format, startOfWeek, addDays, isSameDay, parseISO } from 'date-fns';
-import { Check, Edit2, Trash2 } from 'lucide-react';
+import { Habit } from '../types';
+import { format, addDays, isSameDay } from 'date-fns';
+import { Check, Trash2 } from 'lucide-react';
 
 interface HabitTrackerProps {
   habits: Habit[];
+  weekStart: Date;
   onUpdateLog: (habitId: string, date: string, value: number) => void;
   onDeleteHabit: (habitId: string) => void;
   currentUserRole: 'ME' | 'PARTNER';
 }
 
-export const HabitTracker: React.FC<HabitTrackerProps> = ({ habits, onUpdateLog, onDeleteHabit, currentUserRole }) => {
+export const HabitTracker: React.FC<HabitTrackerProps> = ({ habits, weekStart, onUpdateLog, onDeleteHabit, currentUserRole }) => {
   const today = new Date();
-  const startOfCurrentWeek = startOfWeek(today, { weekStartsOn: 1 }); // Monday
-  const weekDays = Array.from({ length: 7 }).map((_, i) => addDays(startOfCurrentWeek, i));
+  const weekDays = Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i));
 
   // Filter Logic (Same as Goals)
   const displayHabits = habits.filter(h => {
@@ -30,9 +30,6 @@ export const HabitTracker: React.FC<HabitTrackerProps> = ({ habits, onUpdateLog,
       <div className="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
         <h3 className="font-bold text-slate-800 flex items-center gap-2">
           Daily Habits
-          <span className="text-xs font-normal text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200">
-            Week of {format(startOfCurrentWeek, 'MMM d')}
-          </span>
         </h3>
       </div>
       
@@ -46,6 +43,7 @@ export const HabitTracker: React.FC<HabitTrackerProps> = ({ habits, onUpdateLog,
                   <div className={`flex flex-col items-center ${isSameDay(day, today) ? 'text-indigo-600 font-bold' : ''}`}>
                     <span className="text-xs uppercase">{format(day, 'EEE')}</span>
                     <span className="text-xs">{format(day, 'd')}</span>
+                    {isSameDay(day, today) && <div className="w-1 h-1 bg-indigo-600 rounded-full mt-1"></div>}
                   </div>
                 </th>
               ))}

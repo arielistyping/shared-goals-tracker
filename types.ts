@@ -39,6 +39,14 @@ export interface Habit {
   logs: HabitLog[];
 }
 
+export interface TodoItem {
+  id: string;
+  text: string;
+  isCompleted: boolean;
+  createdAt: string;
+  weekDate: string; // ISO Date of the Monday of the week this todo belongs to
+}
+
 export interface User {
   name: string;
   role: 'ME' | 'PARTNER';

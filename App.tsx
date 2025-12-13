@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { CheckIn, Goal, GoalType, Habit } from './types';
+import { CheckIn, Goal, GoalType, Habit, TodoItem } from './types';
 import { Dashboard } from './components/Dashboard';
 import { GoalCard } from './components/GoalCard';
 import { CheckInModal } from './components/CheckInModal';
 import { AddGoalModal } from './components/AddGoalModal';
 import { WelcomeModal } from './components/WelcomeModal';
 import { HabitTracker } from './components/HabitTracker';
+import { SharedTodoList } from './components/SharedTodoList';
+import { WeekPicker } from './components/WeekPicker';
 import { Plus, LayoutDashboard, Target, UserCircle, Users } from 'lucide-react';
+import { startOfWeek, addWeeks, subWeeks, format, parseISO } from 'date-fns';
 
 const MOCK_GOALS: Goal[] = [
   {
@@ -62,9 +65,21 @@ const MOCK_HABITS: Habit[] = [
     }
 ];
 
+// Need to ensure mock todos have a date
+const CURRENT_WEEK_MONDAY = format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+const MOCK_TODOS: TodoItem[] = [
+  { id: 't1', text: 'Buy flight tickets', isCompleted: false, createdAt: new Date().toISOString(), weekDate: CURRENT_WEEK_MONDAY },
+  { id: 't2', text: 'Renew passports', isCompleted: true, createdAt: new Date().toISOString(), weekDate: CURRENT_WEEK_MONDAY }
+];
+
 const DEFAULT_CATEGORIES = ['Health', 'Finance', 'Career', 'Relationship', 'Personal Growth', 'Travel'];
 
 export default function App() {
+  // Global Week State
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const currentWeekStart = startOfWeek(selectedDate, { weekStartsOn: 1 });
+  const currentWeekStartStr = format(currentWeekStart, 'yyyy-MM-dd');
+
   // Initialize Goals
   const [goals, setGoals] = useState<Goal[]>(() => {
     const saved = localStorage.getItem('us2026_goals');
@@ -75,6 +90,19 @@ export default function App() {
   const [habits, setHabits] = useState<Habit[]>(() => {
     const saved = localStorage.getItem('us2026_habits');
     return saved ? JSON.parse(saved) : MOCK_HABITS;
+  });
+
+  // Initialize Todos
+  const [todos, setTodos] = useState<TodoItem[]>(() => {
+    const saved = localStorage.getItem('us2026_todos');
+    const parsed = saved ? JSON.parse(saved) : MOCK_TODOS;
+    
+    // Migration for existing data that might lack weekDate
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return parsed.map((t: any) => ({
+      ...t,
+      weekDate: t.weekDate || format(startOfWeek(parseISO(t.createdAt), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    }));
   });
 
   // Initialize Categories
@@ -106,8 +134,17 @@ export default function App() {
   }, [habits]);
 
   useEffect(() => {
+    localStorage.setItem('us2026_todos', JSON.stringify(todos));
+  }, [todos]);
+
+  useEffect(() => {
     localStorage.setItem('us2026_categories', JSON.stringify(categories));
   }, [categories]);
+
+  // Week Navigation
+  const handleNextWeek = () => setSelectedDate(addWeeks(selectedDate, 1));
+  const handlePrevWeek = () => setSelectedDate(subWeeks(selectedDate, 1));
+  const handleJumpToday = () => setSelectedDate(new Date());
 
   const handleOpenCheckIn = (goalId: string) => {
     setSelectedGoalId(goalId);
@@ -190,6 +227,28 @@ export default function App() {
       }
   };
 
+  // Todo Handlers
+  const handleAddTodo = (text: string) => {
+    const newTodo: TodoItem = {
+      id: Date.now().toString(),
+      text,
+      isCompleted: false,
+      createdAt: new Date().toISOString(),
+      weekDate: currentWeekStartStr // Associate with currently selected week
+    };
+    setTodos([newTodo, ...todos]);
+  };
+
+  const handleToggleTodo = (id: string) => {
+    setTodos(prev => prev.map(t => 
+      t.id === id ? { ...t, isCompleted: !t.isCompleted } : t
+    ));
+  };
+
+  const handleDeleteTodo = (id: string) => {
+    setTodos(prev => prev.filter(t => t.id !== id));
+  };
+
   const handleAddCategory = (category: string) => {
     if (category && !categories.includes(category)) {
       setCategories([...categories, category]);
@@ -214,6 +273,9 @@ export default function App() {
     if (currentUserRole === 'PARTNER') return g.type === 'INDIVIDUAL_ME';
     return false;
   });
+
+  // Filter Todos by selected Week
+  const currentWeekTodos = todos.filter(t => t.weekDate === currentWeekStartStr);
 
   if (!currentUserRole) {
     return <WelcomeModal onSelect={setCurrentUserRole} />;
@@ -283,12 +345,29 @@ export default function App() {
         ) : (
            <div className="space-y-10">
               
+              {/* Week Picker for Daily Operations */}
+              <WeekPicker 
+                currentWeekStart={currentWeekStart}
+                onNext={handleNextWeek}
+                onPrev={handlePrevWeek}
+                onToday={handleJumpToday}
+              />
+
               {/* 0. Habit Tracker */}
               <HabitTracker 
                 habits={habits} 
+                weekStart={currentWeekStart}
                 onUpdateLog={handleUpdateHabitLog} 
                 onDeleteHabit={handleDeleteHabit}
                 currentUserRole={currentUserRole}
+              />
+
+              {/* 0.5. Shared To-Do List */}
+              <SharedTodoList 
+                todos={currentWeekTodos}
+                onAdd={handleAddTodo}
+                onToggle={handleToggleTodo}
+                onDelete={handleDeleteTodo}
               />
 
               {/* 1. Shared Goals Section */}
